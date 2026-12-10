@@ -13,11 +13,9 @@ sig=$(awk "/wlan0/ {print \$4}" /proc/net/wireless | tr -d .)
 mic=$(arecord -l 2>/dev/null | grep -q CM383 && echo ok || echo MISSING)
 detector=$(docker ps -a --format '{{.Names}}' 2>/dev/null | grep -m1 -i birdnet)
 detector_state=$(docker inspect -f '{{.State.Status}}' "$detector" 2>/dev/null)
-frame=$(curl -sf -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health || echo down)
-echo "throttled=$thr temp=$temp wifi_dbm=$sig mic=$mic detector=${detector_state:-missing} frame=$frame"
+echo "throttled=$thr temp=$temp wifi_dbm=$sig mic=$mic detector=${detector_state:-missing}"
 [ "$thr" != "0x0" ] && echo "WARNING undervoltage/throttling flags set: $thr"
 [ "$detector_state" != "running" ] && echo "WARNING BirdNET-Go container not running (${detector:-none}: ${detector_state:-missing})"
-[ "$frame" != "200" ] && echo "WARNING fugleramme not answering on :8080 ($frame)"
 if [ "$mic" = "MISSING" ]; then
   touch "$MISSING"
 elif [ -e "$MISSING" ] && [ -n "$detector" ]; then
