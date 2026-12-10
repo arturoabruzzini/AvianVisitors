@@ -1,11 +1,19 @@
 # AvianVisitors
 
-> **Retired on this fork's Pi (10 Dec 2026).** The bird Pi now runs
-> [BirdNET-Go](https://github.com/tphakala/birdnet-go) for detection and
-> [fugleramme](https://github.com/arturoabruzzini/fugleramme/tree/round-render)
-> (a fork with a round `/round.png` render) for the collage. See
-> `docs/superpowers/plans/2026-12-06-fugleramme-migration.md`, the old configs in
-> `docs/pi-backup-2026-12-06/` and the new ones in `docs/pi-2026-12-10/`.
+> **Retired (10 Dec 2026).** The bird Pi now runs only
+> [BirdNET-Go](https://github.com/tphakala/birdnet-go) for detection. The collage
+> comes from [fugleramme](https://github.com/arturoabruzzini/fugleramme/tree/round-render)
+> (a fork with WebP pages and a round `/round.webp` render) on the Unraid homelab:
+> `http://192.168.0.50:8095/` on the LAN, `https://homelab.finch-justitia.ts.net:8443/`
+> on the tailnet. Its compose file is in `docs/homelab-fugleramme/`. To update it:
+>
+> ```bash
+> cd /mnt/user/appdata/fugleramme/src && git pull && cd .. && docker compose restart
+> ```
+>
+> Plans: `docs/superpowers/plans/2026-12-06-fugleramme-migration.md` and
+> `2026-12-10-fugleramme-to-homelab.md`. Pi configs: `docs/pi-backup-2026-12-06/`
+> (BirdNET-Pi era) and `docs/pi-2026-12-10/`.
 
 _A live bird collage from your window._
 
