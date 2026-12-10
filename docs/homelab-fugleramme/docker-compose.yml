@@ -12,6 +12,9 @@ services:
       TZ: Europe/London
       UV_PROJECT_ENVIRONMENT: /venv
       UV_LINK_MODE: copy
+      # Seconds per read of the Pi's API. Its Wi-Fi stalls for minutes at a time;
+      # past this the last good page is served instead, inside the phone's 20 s.
+      FUGLERAMME_DETECTOR_TIMEOUT: "8"
     volumes:
       - ./src:/app
       - ./venv:/venv
