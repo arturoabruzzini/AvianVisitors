@@ -1,0 +1,39 @@
+#!/bin/bash
+# Logs power/mic/wifi/service health to the journal (tag: birdnet-health).
+# Restarts the BirdNET-Go container when the USB mic comes back after dropping
+# off (seen 7 Sep 09:27): the container opened the old device and keeps no hold
+# on a new one.
+# Brings wlan0 back up if NetworkManager has given up on it: one failed WPA
+# handshake makes NM ask for a new key, and with no one to ask on a headless
+# Pi it marks the connection failed and never retries (seen 29 Sep 17:45).
+MISSING=/run/birdnet-health.mic-missing
+thr=$(vcgencmd get_throttled | cut -d= -f2)
+temp=$(vcgencmd measure_temp | cut -d= -f2)
+sig=$(awk "/wlan0/ {print \$4}" /proc/net/wireless | tr -d .)
+mic=$(arecord -l 2>/dev/null | grep -q CM383 && echo ok || echo MISSING)
+detector=$(docker ps -a --format '{{.Names}}' 2>/dev/null | grep -m1 -i birdnet)
+detector_state=$(docker inspect -f '{{.State.Status}}' "$detector" 2>/dev/null)
+frame=$(curl -sf -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health || echo down)
+echo "throttled=$thr temp=$temp wifi_dbm=$sig mic=$mic detector=${detector_state:-missing} frame=$frame"
+[ "$thr" != "0x0" ] && echo "WARNING undervoltage/throttling flags set: $thr"
+[ "$detector_state" != "running" ] && echo "WARNING BirdNET-Go container not running (${detector:-none}: ${detector_state:-missing})"
+[ "$frame" != "200" ] && echo "WARNING fugleramme not answering on :8080 ($frame)"
+if [ "$mic" = "MISSING" ]; then
+  touch "$MISSING"
+elif [ -e "$MISSING" ] && [ -n "$detector" ]; then
+  echo "WARNING mic is back after dropping off - restarting $detector"
+  docker restart "$detector" >/dev/null && rm -f "$MISSING"
+fi
+wifi=$(nmcli -g GENERAL.STATE device show wlan0 2>/dev/null | cut -d" " -f1)
+if [ "$wifi" != "100" ]; then
+  echo "WARNING wlan0 not connected (state=${wifi:-unknown}) - reconnecting"
+  # "connection up", not "device connect": the latter tries to build a new
+  # profile when the AP is missing from the last scan, and fails outright.
+  # The preferred Wi-Fi profile: autoconnect on, highest priority first.
+  con=$(nmcli -g NAME,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY connection show |
+        awk -F: "\$2 == \"802-11-wireless\" && \$3 == \"yes\" {print \$4\":\"\$1}" |
+        sort -t: -k1,1nr | head -1 | cut -d: -f2-)
+  if ! out=$(nmcli --wait 60 connection up "$con" 2>&1); then
+    echo "WARNING wlan0 reconnect failed: $(grep -m1 -o "Error: .*" <<<"$out" | cut -c8-)"
+  fi
+fi

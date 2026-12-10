@@ -1,0 +1,13 @@
+# Front door for the bird Pi. Tailscale serves https :443 to here.
+# fugleramme (:8080) is the whole site; the watch tile and phone widget keep
+# fetching /tile/birds-round.png, which is fugleramme's /round.png.
+http:// {
+	encode zstd gzip
+	handle /tile/birds-round.png {
+		rewrite * /round.png
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
+}

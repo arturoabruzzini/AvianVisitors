@@ -1,5 +1,12 @@
 # AvianVisitors
 
+> **Retired on this fork's Pi (10 Dec 2026).** The bird Pi now runs
+> [BirdNET-Go](https://github.com/tphakala/birdnet-go) for detection and
+> [fugleramme](https://github.com/arturoabruzzini/fugleramme/tree/round-render)
+> (a fork with a round `/round.png` render) for the collage. See
+> `docs/superpowers/plans/2026-12-06-fugleramme-migration.md`, the old configs in
+> `docs/pi-backup-2026-12-06/` and the new ones in `docs/pi-2026-12-10/`.
+
 _A live bird collage from your window._
 
 See it running at [bird.onethreenine.net](https://bird.onethreenine.net).

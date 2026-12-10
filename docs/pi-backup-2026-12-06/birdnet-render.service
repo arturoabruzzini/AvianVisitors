@@ -1,0 +1,11 @@
+[Unit]
+Description=Render the round bird collage for the watch tile and phone widget
+After=caddy.service
+[Service]
+Type=oneshot
+User=arturo
+Environment=HOME=/home/arturo
+Nice=10
+# Backstop for render-round.sh's own 60 s timeout.
+TimeoutStartSec=120
+ExecStart=/home/arturo/BirdNET-Pi/avian/render/render-round.sh

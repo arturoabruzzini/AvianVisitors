@@ -1,0 +1,44 @@
+#!/bin/bash
+# Logs power/mic/wifi/recording health to the journal (tag: birdnet-health).
+# Restarts birdnet_recording if no new audio has landed in StreamData for 10 min.
+# Restarts it too if the newest clip is digital silence (peak 0.0):
+# PulseAudio can feed the recorder zeros while files keep landing (5 Oct 19:41).
+# Brings wlan0 back up if NetworkManager has given up on it: one failed WPA
+# handshake makes NM ask for a new key, and with no one to ask on a headless
+# Pi it marks the connection failed and never retries (seen 29 Sep 17:45).
+STREAM=/home/arturo/BirdSongs/StreamData
+thr=$(vcgencmd get_throttled | cut -d= -f2)
+temp=$(vcgencmd measure_temp | cut -d= -f2)
+sig=$(awk "/wlan0/ {print \$4}" /proc/net/wireless | tr -d .)
+mic=$(arecord -l 2>/dev/null | grep -q CM383 && echo ok || echo MISSING)
+newest=$(find "$STREAM" -name "*.wav" -printf "%T@\n" 2>/dev/null | sort -n | tail -1)
+age=$(( $(date +%s) - ${newest%.*} )); [ -z "$newest" ] && age=-1
+# Newest clip (the finished ones are deleted after analysis); skip it until it holds >=2s of audio.
+last=$(ls -t "$STREAM"/*.wav 2>/dev/null | head -1)
+peak=$([ -n "$last" ] && [ "$(stat -c %s "$last")" -gt 400000 ] && sox "$last" -n stat 2>&1 | awk '/Maximum amplitude/ {print $3}')
+png=/home/arturo/BirdSongs/Extracted/tile/birds-round.png
+render_age=$(( $(date +%s) - $(stat -c %Y "$png" 2>/dev/null || echo 0) ))
+echo "throttled=$thr temp=$temp wifi_dbm=$sig mic=$mic newest_wav_age_s=$age render_age_s=$render_age peak=${peak:-na}"
+[ "$thr" != "0x0" ] && echo "WARNING undervoltage/throttling flags set: $thr"
+[ "$render_age" -gt 2700 ] && echo "WARNING tile render stale (${render_age}s)"
+if [ "$age" -lt 0 ] || [ "$age" -gt 600 ]; then
+  echo "WARNING recording stalled (age=${age}s, mic=$mic) - restarting birdnet_recording"
+  systemctl restart birdnet_recording.service
+fi
+if [ -n "$peak" ] && awk "BEGIN{exit !($peak == 0)}"; then
+  echo "WARNING newest clip is digital silence ($last) - restarting birdnet_recording"
+  systemctl restart birdnet_recording.service
+fi
+wifi=$(nmcli -g GENERAL.STATE device show wlan0 2>/dev/null | cut -d" " -f1)
+if [ "$wifi" != "100" ]; then
+  echo "WARNING wlan0 not connected (state=${wifi:-unknown}) - reconnecting"
+  # "connection up", not "device connect": the latter tries to build a new
+  # profile when the AP is missing from the last scan, and fails outright.
+  # The preferred Wi-Fi profile: autoconnect on, highest priority first.
+  con=$(nmcli -g NAME,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY connection show |
+        awk -F: "\$2 == \"802-11-wireless\" && \$3 == \"yes\" {print \$4\":\"\$1}" |
+        sort -t: -k1,1nr | head -1 | cut -d: -f2-)
+  if ! out=$(nmcli --wait 60 connection up "$con" 2>&1); then
+    echo "WARNING wlan0 reconnect failed: $(grep -m1 -o "Error: .*" <<<"$out" | cut -c8-)"
+  fi
+fi

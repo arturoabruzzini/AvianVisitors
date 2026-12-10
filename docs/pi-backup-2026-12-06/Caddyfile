@@ -1,0 +1,31 @@
+http:// {
+	root * /home/arturo/BirdSongs/Extracted
+	# AvianVisitors: compress text (the page JS/CSS/JSON), keep ?v=
+	# versioned assets for a year, and always revalidate the page itself.
+	encode zstd gzip
+	@versioned {
+		path *.js *.css
+		query v=*
+	}
+	header @versioned Cache-Control "public, max-age=31536000, immutable"
+	@page path / /index.html
+	header @page Cache-Control "no-cache"
+	file_server browse
+	handle /By_Date/* {
+		file_server browse
+	}
+	handle /Charts/* {
+		file_server browse
+	}
+	reverse_proxy /stream localhost:8000
+	# AvianVisitors overlay drops an index.html alongside BirdNET-Pi's
+	# index.php. The default try_files for php_fastcgi prefers index.php
+	# over index.html, so override it - this is a no-op on stock installs
+	# since EXTRACTED has no index.html there.
+	php_fastcgi unix//run/php/php8.4-fpm.sock {
+		try_files {path} {path}/index.html {path}/index.php index.php
+	}
+	reverse_proxy /log* localhost:8080
+	reverse_proxy /stats* localhost:8501
+	reverse_proxy /terminal* localhost:8888
+}

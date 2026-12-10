@@ -1,0 +1,6 @@
+[Unit]
+Description=BirdNET health check
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/birdnet-health
+SyslogIdentifier=birdnet-health
