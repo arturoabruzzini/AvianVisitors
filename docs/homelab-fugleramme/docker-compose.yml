@@ -1,0 +1,21 @@
+# fugleramme on the Unraid homelab (Compose Manager project "fugleramme").
+# The fork's checkout is mounted in, so there is no image to build: update with
+#   cd /mnt/user/appdata/fugleramme/src && git pull && cd .. && docker compose restart
+# BirdNET-Go stays on the bird Pi; only its /api/v2 JSON crosses the Pi's Wi-Fi.
+services:
+  fugleramme:
+    image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+    container_name: fugleramme
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      TZ: Europe/London
+      UV_PROJECT_ENVIRONMENT: /venv
+      UV_LINK_MODE: copy
+    volumes:
+      - ./src:/app
+      - ./venv:/venv
+      - ./data:/data
+    ports:
+      - "8095:8095"
+    command: uv run --frozen --no-dev fugleramme-frame --port 8095 --detector http://192.168.0.106:8090 --config /data/settings.json
